@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2. Sınıf Onluk Birlik Testi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #374151; /* Koyu Gri-Mavi Masa Arka Planı */
+        }
+        .quiz-container {
+            background-color: #FFFFFF; /* Beyaz defter kağıdı */
+            color: #1F2937; /* Koyu metin */
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            padding: 2rem 1.5rem;
+            border: 6px solid #4B5563; /* Defter kenarlığı */
+            /* Kareli defter arka planı */
+            background-image:
+                linear-gradient(to right, #E5E7EB 1px, transparent 1px),
+                linear-gradient(to bottom, #E5E7EB 1px, transparent 1px);
+            background-size: 1.5rem 1.5rem;
+        }
+        .option-btn {
+            display: flex;
+            align-items: center;
+            background-color: #FFFFFF; /* Seçenek arka planı */
+            border: 3px solid #D1D5DB; /* Seçenek kenarlığı */
+            color: #374151;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .option-btn:hover {
+            background-color: #F9FAFB;
+            border-color: #9CA3AF;
+        }
+        .correct {
+            background-color: #D1FAE5 !important;
+            border-color: #10B981 !important;
+            color: #065F46 !important;
+        }
+        .incorrect {
+            background-color: #FEE2E2 !important;
+            border-color: #EF4444 !important;
+            color: #991B1B !important;
+        }
+        .feedback-modal {
+            animation: fadeIn 0.3s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .star {
+            color: #f59e0b; /* Altın sarısı */
+            font-size: 3rem;
+            animation: popIn 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55) both;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .life-icon {
+            color: #ef4444; /* Can ikonu (Kalp) */
+            transition: all 0.3s ease;
+        }
+        .life-icon.lost {
+            transform: scale(0);
+            opacity: 0;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div id="quizContainer" class="quiz-container w-full max-w-lg mx-auto">
+        
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-10 text-gray-700">
+            <div id="livesContainer" class="flex items-center space-x-1">
+                <!-- Kalp ikonları buraya gelecek -->
+            </div>
+            <div id="questionCounter" class="bg-gray-200 text-gray-700 text-sm font-bold px-4 py-2 rounded-full">Soru 1/16</div>
+        </div>
+
+        <!-- Question -->
+        <div class="text-center mb-8 h-24 flex items-center justify-center">
+            <p id="questionText" class="text-2xl md:text-3xl font-bold text-gray-800"></p>
+        </div>
+
+        <!-- Options -->
+        <div id="optionsContainer" class="grid grid-cols-1 gap-4">
+            <!-- Seçenekler buraya gelecek -->
+        </div>
+    </div>
+
+    <!-- Feedback Modal -->
+    <div id="feedbackModal" class="hidden fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50">
+        <div class="feedback-modal bg-white rounded-lg p-8 text-center shadow-xl">
+            <p id="feedbackText" class="text-4xl font-bold"></p>
+        </div>
+    </div>
+
+    <!-- Final Score Screen -->
+    <div id="finalScoreContainer" class="hidden text-center quiz-container w-full max-w-lg mx-auto">
+        <h2 class="text-3xl font-bold text-gray-800 mb-4">Test Bitti!</h2>
+        <p class="text-xl text-gray-600 mb-6">Sonucun:</p>
+        <div class="flex justify-center mb-6 space-x-2" id="starContainer">
+            <!-- Yıldızlar buraya gelecek -->
+        </div>
+        <p class="text-lg mb-2"><span id="correctCount" class="font-bold text-green-600"></span> Doğru</p>
+        <p class="text-lg mb-8"><span id="incorrectCount" class="font-bold text-red-600"></span> Yanlış</p>
+        <button id="restartButton" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg text-lg hover:bg-blue-700 transition duration-300">Yeniden Başla</button>
+    </div>
+
+    <script>
+        // Sorularınızla güncellenmiş liste
+        const questions = [
+            { question: "47", options: ["4 onluk 7 birlik", "7 onluk 4 birlik", "4 onluk 0 birlik"], correctAnswer: "4 onluk 7 birlik" },
+            { question: "82", options: ["2 onluk 8 birlik", "8 onluk 2 birlik", "8 onluk 0 birlik"], correctAnswer: "8 onluk 2 birlik" },
+            { question: "59", options: ["9 onluk 5 birlik", "5 onluk 9 birlik", "5 onluk 0 birlik"], correctAnswer: "5 onluk 9 birlik" },
+            { question: "63", options: ["3 onluk 6 birlik", "6 onluk 3 birlik", "6 onluk 0 birlik"], correctAnswer: "6 onluk 3 birlik" },
+            { question: "71", options: ["1 onluk 7 birlik", "7 onluk 1 birlik", "7 onluk 0 birlik"], correctAnswer: "7 onluk 1 birlik" },
+            { question: "94", options: ["9 onluk 4 birlik", "4 onluk 9 birlik", "9 onluk 0 birlik"], correctAnswer: "9 onluk 4 birlik" },
+            { question: "26", options: ["2 onluk 6 birlik", "6 onluk 2 birlik", "2 onluk 0 birlik"], correctAnswer: "2 onluk 6 birlik" },
+            { question: "38", options: ["8 onluk 3 birlik", "3 onluk 8 birlik", "3 onluk 0 birlik"], correctAnswer: "3 onluk 8 birlik" },
+            { question: "55", options: ["5 onluk 5 birlik", "5 onluk 0 birlik", "0 onluk 5 birlik"], correctAnswer: "5 onluk 5 birlik" },
+            { question: "68", options: ["6 onluk 8 birlik", "8 onluk 6 birlik", "6 onluk 0 birlik"], correctAnswer: "6 onluk 8 birlik" },
+            { question: "73", options: ["3 onluk 7 birlik", "7 onluk 3 birlik", "7 onluk 0 birlik"], correctAnswer: "7 onluk 3 birlik" },
+            { question: "41", options: ["1 onluk 4 birlik", "4 onluk 1 birlik", "4 onluk 0 birlik"], correctAnswer: "4 onluk 1 birlik" },
+            { question: "87", options: ["8 onluk 7 birlik", "7 onluk 8 birlik", "8 onluk 0 birlik"], correctAnswer: "8 onluk 7 birlik" },
+            { question: "92", options: ["2 onluk 9 birlik", "9 onluk 2 birlik", "9 onluk 0 birlik"], correctAnswer: "9 onluk 2 birlik" },
+            { question: "64", options: ["6 onluk 4 birlik", "4 onluk 6 birlik", "6 onluk 0 birlik"], correctAnswer: "6 onluk 4 birlik" },
+            { question: "35", options: ["3 onluk 5 birlik", "5 onluk 3 birlik", "3 onluk 0 birlik"], correctAnswer: "3 onluk 5 birlik" }
+        ];
+
+        let currentQuestionIndex = 0;
+        let lives = 4;
+        let score = 0;
+
+        const quizContainer = document.getElementById('quizContainer');
+        const finalScoreContainer = document.getElementById('finalScoreContainer');
+        const questionCounter = document.getElementById('questionCounter');
+        const livesContainer = document.getElementById('livesContainer');
+        const questionText = document.getElementById('questionText');
+        const optionsContainer = document.getElementById('optionsContainer');
+        const feedbackModal = document.getElementById('feedbackModal');
+        const feedbackText = document.getElementById('feedbackText');
+        const restartButton = document.getElementById('restartButton');
+        
+        const optionColors = ['bg-orange-500', 'bg-blue-500', 'bg-pink-500'];
+        
+        let correctSound, incorrectSound;
+
+        document.body.addEventListener('click', () => {
+             if (!correctSound) {
+                correctSound = new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.005, decay: 0.1, sustain: 0.3, release: 1 } }).toDestination();
+                incorrectSound = new Tone.Synth({ oscillator: { type: 'square' }, envelope: { attack: 0.005, decay: 0.2, sustain: 0.1, release: 1 } }).toDestination();
+             }
+        }, { once: true });
+
+
+        function startQuiz() {
+            currentQuestionIndex = 0;
+            lives = 4;
+            score = 0;
+            quizContainer.classList.remove('hidden');
+            finalScoreContainer.classList.add('hidden');
+            setupLives();
+            displayQuestion();
+        }
+
+        function setupLives() {
+            livesContainer.innerHTML = '';
+            for(let i = 0; i < 4; i++) {
+                // Can ikonunu kalp olarak güncelledim
+                const heartSVG = `<svg xmlns="http://www.w3.org/2000/svg" class="life-icon w-8 h-8" viewBox="0 0 24 24" fill="currentColor"><path d="M12,21.35l-1.45-1.32C5.4,15.36,2,12.28,2,8.5A5.45,5.45,0,0,1,7.5,3,5.45,5.45,0,0,1,12,5.5,5.45,5.45,0,0,1,16.5,3,5.45,5.45,0,0,1,22,8.5c0,3.78-3.4,6.86-8.55,11.54Z"/></svg>`;
+                livesContainer.innerHTML += heartSVG;
+            }
+        }
+
+        function displayQuestion() {
+            if (currentQuestionIndex >= questions.length) {
+                showFinalScore();
+                return;
+            }
+            const currentQuestion = questions[currentQuestionIndex];
+            questionCounter.textContent = `Soru ${currentQuestionIndex + 1}/${questions.length}`;
+            questionText.textContent = currentQuestion.question;
+            optionsContainer.innerHTML = '';
+            
+            const shuffledOptions = [...currentQuestion.options].sort(() => Math.random() - 0.5);
+
+            shuffledOptions.forEach((option, index) => {
+                const optionElement = document.createElement('div');
+                optionElement.classList.add('option-btn', 'w-full', 'p-2.5', 'rounded-xl', 'text-xl', 'font-semibold');
+                optionElement.onclick = () => selectAnswer(option, optionElement);
+                
+                const letter = String.fromCharCode(65 + index);
+                
+                optionElement.innerHTML = `
+                    <div class="option-letter ${optionColors[index]} text-white w-10 h-10 flex items-center justify-center rounded-full text-xl font-bold">${letter}</div>
+                    <span class="ml-4 text-gray-700">${option}</span>
+                `;
+                optionsContainer.appendChild(optionElement);
+            });
+        }
+
+        function selectAnswer(selectedOption, element) {
+            const isCorrect = selectedOption === questions[currentQuestionIndex].correctAnswer;
+            
+            Array.from(optionsContainer.children).forEach(btn => {
+                btn.onclick = null;
+            });
+            
+            element.classList.add(isCorrect ? 'correct' : 'incorrect');
+
+            if (isCorrect) {
+                score++;
+                showFeedback('Doğru!', true);
+                if(correctSound) correctSound.triggerAttackRelease("C5", "8n");
+            } else {
+                lives--;
+                updateLivesDisplay();
+                showFeedback('Yanlış!', false);
+                 if(incorrectSound) incorrectSound.triggerAttackRelease("C3", "8n", Tone.now(), 0.5);
+            }
+
+            setTimeout(() => {
+                feedbackModal.classList.add('hidden');
+                if (lives > 0 && currentQuestionIndex < questions.length - 1) {
+                    currentQuestionIndex++;
+                    displayQuestion();
+                } else {
+                    showFinalScore();
+                }
+            }, 1200);
+        }
+        
+        function showFeedback(message, isCorrect) {
+            feedbackText.textContent = message;
+            feedbackText.className = `text-4xl font-bold ${isCorrect ? 'text-green-600' : 'text-red-600'}`;
+            feedbackModal.classList.remove('hidden');
+        }
+
+        function updateLivesDisplay() {
+            const lifeIcons = livesContainer.querySelectorAll('.life-icon:not(.lost)');
+            if (lifeIcons.length > 0) {
+                lifeIcons[lifeIcons.length - 1].classList.add('lost');
+            }
+        }
+
+        function showFinalScore() {
+            quizContainer.classList.add('hidden');
+            finalScoreContainer.classList.remove('hidden');
+
+            document.getElementById('correctCount').textContent = score;
+            document.getElementById('incorrectCount').textContent = questions.length - score;
+
+            const starContainer = document.getElementById('starContainer');
+            starContainer.innerHTML = '';
+            let starCount = 0;
+            const percentage = (score / questions.length) * 100;
+            if (percentage >= 90) starCount = 3;
+            else if (percentage >= 60) starCount = 2;
+            else if (percentage >= 30) starCount = 1;
+
+            for (let i = 0; i < 3; i++) {
+                const star = document.createElement('span');
+                star.innerHTML = '&#9733;';
+                star.classList.add('star');
+                if(i >= starCount) {
+                    star.classList.add('text-gray-400');
+                }
+                star.style.animationDelay = `${i * 0.2}s`;
+                starContainer.appendChild(star);
+            }
+        }
+
+        restartButton.onclick = startQuiz;
+
+        startQuiz();
+    </script>
+</body>
+</html>
+
